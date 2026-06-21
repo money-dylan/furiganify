@@ -28,14 +28,15 @@ window.Furiganify = window.Furiganify || {};
     document.body.appendChild(container);
     window.addEventListener("scroll", scheduleReflow, true);
     window.addEventListener("resize", scheduleReflow, true);
-    // Hold Ctrl to enable hover-to-zoom on a text box (see overlay.css).
-    const onCtrl = (e) => {
-      if (container) container.classList.toggle("furiganify-ctrl", e.ctrlKey);
-    };
-    window.addEventListener("keydown", onCtrl, true);
-    window.addEventListener("keyup", onCtrl, true);
-    window.addEventListener("blur", () => {
-      if (container) container.classList.remove("furiganify-ctrl");
+    // Hovering a text box zooms it; clicking the box pins it enlarged so it stays
+    // zoomed after the mouse leaves; clicking again unpins it.
+    container.addEventListener("click", (e) => {
+      const box = e.target.closest && e.target.closest(".furiganify-box");
+      if (box) {
+        e.preventDefault();
+        e.stopPropagation();
+        box.classList.toggle("furiganify-pinned");
+      }
     });
     return container;
   }

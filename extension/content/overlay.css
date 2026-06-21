@@ -131,13 +131,14 @@
   border-top: 2px dashed rgba(255, 184, 77, 0.5);
 }
 
-/* Ctrl-hover zoom: while Ctrl is held, hovering a text box enlarges it and
-   renders it as a readable white box (even in the transparent modes). */
-.furiganify-overlay.furiganify-ctrl .furiganify-box {
+/* Hover-to-zoom: hovering a text box enlarges it into a readable white box.
+   Clicking a box pins it so it stays zoomed (click again to unpin). */
+.furiganify-overlay .furiganify-box {
   transition: transform 0.08s ease;
   cursor: zoom-in;
 }
-.furiganify-overlay.furiganify-ctrl .furiganify-box:hover {
+.furiganify-overlay .furiganify-box:hover,
+.furiganify-overlay .furiganify-box.furiganify-pinned {
   transform: scale(1.9);
   z-index: 100;
   background: #fff !important;
@@ -146,9 +147,16 @@
   padding: 0.1em 0.16em;
   box-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
 }
-.furiganify-overlay.furiganify-ctrl .furiganify-box:hover ruby > rt {
+.furiganify-overlay .furiganify-box:hover ruby > rt,
+.furiganify-overlay .furiganify-box.furiganify-pinned ruby > rt {
   color: #555 !important;
   text-shadow: none !important;
+}
+/* Pinned boxes get a ring + zoom-out cursor and sit above hovered ones. */
+.furiganify-overlay .furiganify-box.furiganify-pinned {
+  cursor: zoom-out;
+  z-index: 101;
+  outline: 2px solid #ffb84d;
 }
 
 /* Floating control button cluster. */
