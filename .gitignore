@@ -1,0 +1,22 @@
+# Python backend
+backend/.venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+
+# Model weights / caches (downloaded at runtime, large)
+*.pt
+*.onnx
+.cache/
+
+# Node / tooling (none committed, but just in case)
+node_modules/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

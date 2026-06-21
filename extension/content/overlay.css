@@ -1,0 +1,204 @@
+/* Overlay root: sits over the manga canvas. Non-text areas are click-through so
+   the reader still works; only the text boxes capture pointer/selection. */
+.furiganify-overlay {
+  position: fixed;
+  inset: 0; /* full viewport; each page group is placed over its canvas */
+  z-index: 2147483000;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* One layer per manga canvas (two of these in a spread). */
+.furiganify-page {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.furiganify-box {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  line-height: 1;
+  font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic",
+    "MS PGothic", sans-serif;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+/* Vertical Japanese: top-to-bottom, right-to-left. The browser renders <rt>
+   furigana on the correct (right) side automatically. */
+.furiganify-box.furiganify-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+
+.furiganify-box ruby > rt {
+  font-size: 0.5em;
+  user-select: none; /* don't pull furigana into selections/copies */
+}
+
+/* Mode: furigana — opaque box that replaces the original text with a clean,
+   readable furigana'd version. Good for dialogue inside speech bubbles. */
+.furiganify-mode-furigana .furiganify-box {
+  background: #fff;
+  color: #111;
+  border-radius: 3px;
+  padding: 0.08em 0.14em;
+  box-shadow: 0 0 0 2px #fff; /* slight white halo so edge glyphs stay readable */
+}
+.furiganify-mode-furigana .furiganify-box ruby > rt {
+  color: #555;
+}
+
+/* Mode: furigana only — leave the original manga visible; show just the small
+   hiragana readings over the kanji. The base text is transparent (but still
+   takes up space so the readings land in the right place). */
+.furiganify-mode-furiganaonly .furiganify-box {
+  background: transparent;
+  color: transparent;
+}
+.furiganify-mode-furiganaonly .furiganify-box ruby > rt {
+  color: #111;
+  /* white halo keeps the reading legible over busy artwork */
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff;
+}
+
+/* Mode: select — transparent text sitting exactly over the original art, just
+   for highlight / copy / dictionary-popup (Yomitan / 10ten). Mokuro-style. */
+.furiganify-mode-select .furiganify-box {
+  background: transparent;
+  color: transparent;
+}
+.furiganify-mode-select .furiganify-box ruby > rt {
+  color: transparent;
+}
+/* Make the selection highlight itself visible even when text is transparent. */
+.furiganify-mode-select .furiganify-box::selection,
+.furiganify-mode-select .furiganify-box ::selection {
+  background: rgba(90, 160, 255, 0.4);
+}
+
+/* Panel mode: a separate reading column on the right; the manga is left
+   untouched. Scrolls independently. */
+.furiganify-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 320px;
+  max-width: 40vw;
+  height: 100vh;
+  z-index: 2147483002;
+  box-sizing: border-box;
+  padding: 12px 14px 40px;
+  overflow-y: auto;
+  background: rgba(20, 20, 22, 0.96);
+  color: #f3f3f3;
+  font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic",
+    sans-serif;
+  box-shadow: -2px 0 12px rgba(0, 0, 0, 0.45);
+}
+.furiganify-panel-head {
+  font: 600 13px/1 system-ui, sans-serif;
+  color: #ffb84d;
+  margin-bottom: 10px;
+}
+.furiganify-panel-page {
+  font: 600 12px/1 system-ui, sans-serif;
+  color: #9ab;
+  margin: 14px 0 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  padding-bottom: 4px;
+}
+.furiganify-panel-item {
+  font-size: 20px;
+  line-height: 2; /* room for furigana above each line */
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.furiganify-panel-item ruby > rt {
+  font-size: 0.5em;
+  color: #ffd699;
+}
+/* Divider between the right page and the left page. */
+.furiganify-panel-sep {
+  height: 0;
+  margin: 12px 0;
+  border-top: 2px dashed rgba(255, 184, 77, 0.5);
+}
+
+/* Ctrl-hover zoom: while Ctrl is held, hovering a text box enlarges it and
+   renders it as a readable white box (even in the transparent modes). */
+.furiganify-overlay.furiganify-ctrl .furiganify-box {
+  transition: transform 0.08s ease;
+  cursor: zoom-in;
+}
+.furiganify-overlay.furiganify-ctrl .furiganify-box:hover {
+  transform: scale(1.9);
+  z-index: 100;
+  background: #fff !important;
+  color: #111 !important;
+  border-radius: 3px;
+  padding: 0.1em 0.16em;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
+}
+.furiganify-overlay.furiganify-ctrl .furiganify-box:hover ruby > rt {
+  color: #555 !important;
+  text-shadow: none !important;
+}
+
+/* Floating control button cluster. */
+.furiganify-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483010; /* above the side panel so the buttons stay clickable */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.furiganify-fab button {
+  font: 600 13px/1 system-ui, sans-serif;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 999px;
+  background: #d23c3c;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.furiganify-fab button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.furiganify-fab button.furiganify-loading {
+  opacity: 1;
+  background: #b58100;
+  animation: furiganify-pulse 1s ease-in-out infinite;
+}
+@keyframes furiganify-pulse {
+  0%,
+  100% {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(181, 129, 0, 0.5);
+  }
+}
+.furiganify-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 120px;
+  z-index: 2147483010;
+  max-width: 280px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(20, 20, 20, 0.92);
+  color: #fff;
+  font: 13px/1.4 system-ui, sans-serif;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
