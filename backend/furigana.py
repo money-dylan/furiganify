@@ -13,6 +13,8 @@ import re
 import jaconv
 from fugashi import Tagger
 
+from frequency import rank_of
+
 _tagger = Tagger()
 
 
@@ -83,6 +85,33 @@ def _reading_of(word) -> str:
         if val and val != "*":
             return val
     return ""
+
+
+def to_words(text: str):
+    """Tokenize `text` into words for highlighting + furigana.
+
+    Returns a list where each entry is either:
+      {"segments": [...], "rank": int | None}   # a word, with its ruby pieces
+    Consecutive non-word characters (punctuation, kana particles) are still their
+    own entries so they render in place; `rank` is None when frequency is unknown.
+    """
+    if not text:
+        return []
+    words = []
+    for word in _tagger(text):
+        surface = word.surface
+        if not surface:
+            continue
+        if _has_kanji(surface):
+            reading = jaconv.kata2hira(_reading_of(word))
+            segs = _align(surface, reading)
+        else:
+            segs = [{"t": surface}]
+        lemma = getattr(word.feature, "lemma", None) or surface
+        if lemma == "*":
+            lemma = surface
+        words.append({"segments": segs, "rank": rank_of(lemma, surface)})
+    return words
 
 
 def to_segments(text: str):

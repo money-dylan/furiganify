@@ -11,6 +11,9 @@ backend/.venv/
 *.onnx
 .cache/
 
+# User-supplied frequency dictionaries (own licenses; not redistributed)
+backend/freqdict/*.zip
+
 # Node / tooling (none committed, but just in case)
 node_modules/
 

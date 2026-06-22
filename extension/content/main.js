@@ -10,6 +10,160 @@
   let autoTimer = null;
   let lastSig = null;
   let scanBtn, toggleBtn;
+  let fab = null; // control cluster, built lazily once a manga page is detected
+  let settingsPanel = null;
+
+  // Study-highlight settings, persisted in chrome.storage.local.
+  const STORE_KEY = "furiganify_highlight";
+  let settings = {
+    enabled: false,
+    min: 1,
+    max: 2000,
+    color: "#ffe14d",
+    freqList: null, // chosen backend frequency source (filename or "wordfreq")
+  };
+
+  function send(msg) {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage(msg, (r) => {
+          void chrome.runtime.lastError;
+          resolve(r);
+        });
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  function loadSettings(cb) {
+    try {
+      chrome.storage.local.get(STORE_KEY, (res) => {
+        if (res && res[STORE_KEY]) {
+          settings = Object.assign(settings, res[STORE_KEY]);
+        }
+        overlay.setHighlight(settings);
+        if (cb) cb();
+      });
+    } catch (e) {
+      overlay.setHighlight(settings);
+      if (cb) cb();
+    }
+  }
+
+  function saveSettings() {
+    try {
+      chrome.storage.local.set({ [STORE_KEY]: settings });
+    } catch (e) {
+      /* ignore */
+    }
+    overlay.setHighlight(settings);
+  }
+
+  function buildSettingsPanel() {
+    const sp = document.createElement("div");
+    sp.className = "furiganify-settings";
+    sp.style.display = "none";
+
+    const h = document.createElement("h4");
+    h.textContent = "Study highlight";
+    sp.appendChild(h);
+
+    // Enable toggle
+    const enLabel = document.createElement("label");
+    const enCb = document.createElement("input");
+    enCb.type = "checkbox";
+    enCb.checked = settings.enabled;
+    enLabel.appendChild(enCb);
+    enLabel.appendChild(document.createTextNode("Highlight words to study"));
+    sp.appendChild(enLabel);
+
+    // Rank range
+    const rangeLabel = document.createElement("label");
+    rangeLabel.appendChild(document.createTextNode("Ranks "));
+    const minIn = document.createElement("input");
+    minIn.type = "number";
+    minIn.min = "1";
+    minIn.value = String(settings.min);
+    const maxIn = document.createElement("input");
+    maxIn.type = "number";
+    maxIn.min = "1";
+    maxIn.value = String(settings.max);
+    rangeLabel.appendChild(minIn);
+    rangeLabel.appendChild(document.createTextNode(" to "));
+    rangeLabel.appendChild(maxIn);
+    sp.appendChild(rangeLabel);
+
+    // Color
+    const colorLabel = document.createElement("label");
+    colorLabel.appendChild(document.createTextNode("Color "));
+    const colorIn = document.createElement("input");
+    colorIn.type = "color";
+    colorIn.value = settings.color;
+    colorLabel.appendChild(colorIn);
+    sp.appendChild(colorLabel);
+
+    // Frequency list selector (sources come from the backend's freqdict folder).
+    const freqLabel = document.createElement("label");
+    freqLabel.appendChild(document.createTextNode("List "));
+    const freqSel = document.createElement("select");
+    freqLabel.appendChild(freqSel);
+    sp.appendChild(freqLabel);
+
+    async function populateFreq() {
+      const resp = await send({ type: "FREQ_LIST" });
+      if (!resp || !resp.ok) {
+        freqSel.innerHTML = "";
+        const opt = document.createElement("option");
+        opt.textContent = "(backend offline)";
+        freqSel.appendChild(opt);
+        return;
+      }
+      const { available, active } = resp.result;
+      freqSel.textContent = "";
+      for (const name of available) {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        freqSel.appendChild(opt);
+      }
+      const want =
+        settings.freqList && available.includes(settings.freqList)
+          ? settings.freqList
+          : active;
+      freqSel.value = want;
+      if (want !== active) await send({ type: "FREQ_SET", name: want });
+    }
+    freqSel.addEventListener("change", async () => {
+      settings.freqList = freqSel.value;
+      saveSettings();
+      await send({ type: "FREQ_SET", name: freqSel.value });
+      if (armed) scan(true); // re-OCR current page so words get the new ranks
+    });
+    sp._populateFreq = populateFreq;
+    populateFreq();
+
+    const hint = document.createElement("div");
+    hint.className = "furiganify-hint";
+    hint.textContent =
+      "Rank 1 = most common word. Highlights words in the range so you know which to study. Raise the range as you improve. Drop frequency-list .zip files in backend/freqdict to add to the List.";
+    sp.appendChild(hint);
+
+    const apply = () => {
+      settings.enabled = enCb.checked;
+      settings.min = Math.max(1, parseInt(minIn.value, 10) || 1);
+      settings.max = Math.max(settings.min, parseInt(maxIn.value, 10) || 1);
+      settings.color = colorIn.value;
+      saveSettings();
+    };
+    enCb.addEventListener("change", apply);
+    minIn.addEventListener("change", apply);
+    maxIn.addEventListener("change", apply);
+    colorIn.addEventListener("input", apply);
+
+    document.documentElement.appendChild(sp);
+    return sp;
+  }
 
   function toast(msg, ms = 3000) {
     let el = document.querySelector(".furiganify-toast");
@@ -51,7 +205,7 @@
   // spinner, so it doesn't feel like the app is "rerunning" on every click.
   // Same-page captures are cached by the backend, so a redundant scan is cheap.
   async function scan(silent = false) {
-    if (busy) return;
+    if (busy || !scanBtn) return;
     busy = true;
     // Always show a loading state on the button so you can see it's working,
     // even for silent auto-scans on a page turn.
@@ -94,7 +248,8 @@
   }
 
   function buildControls() {
-    const fab = document.createElement("div");
+    if (fab) return; // build once
+    fab = document.createElement("div");
     fab.className = "furiganify-fab";
 
     scanBtn = document.createElement("button");
@@ -116,8 +271,19 @@
       toast(MODE_LABELS[mode] || mode);
     });
 
+    const gearBtn = document.createElement("button");
+    gearBtn.textContent = "⚙ Study";
+    gearBtn.title = "Highlight words to study by frequency rank";
+    settingsPanel = buildSettingsPanel();
+    gearBtn.addEventListener("click", () => {
+      const showing = settingsPanel.style.display !== "none";
+      settingsPanel.style.display = showing ? "none" : "block";
+      if (!showing && settingsPanel._populateFreq) settingsPanel._populateFreq();
+    });
+
     fab.appendChild(scanBtn);
     fab.appendChild(toggleBtn);
+    fab.appendChild(gearBtn);
     // On <html> so the buttons stay full-size and clickable when the panel
     // shrinks <body>, and above the panel via z-index.
     document.documentElement.appendChild(fab);
@@ -143,11 +309,30 @@
     if (armed) onPageTurn();
   });
 
+  // Is there a manga-sized canvas on this page? Used to decide whether to show
+  // the UI at all (so the extension can run everywhere but stay invisible on
+  // ordinary pages — no per-site allow-list needed).
+  function hasManga() {
+    const c = capture.findCanvas();
+    if (!c) return false;
+    const r = c.getBoundingClientRect();
+    return r.width >= 300 && r.height >= 300;
+  }
+
+  // Show the controls only when a manga page is present; hide otherwise.
+  function maintainUI() {
+    const manga = hasManga();
+    if (manga) buildControls();
+    if (fab) fab.style.display = manga ? "flex" : "none";
+    if (!manga && settingsPanel) settingsPanel.style.display = "none";
+  }
+
   // Backup: also watch the layout signature change. No click handler, so
   // clicking around the page never reruns OCR.
   let lastUrl = location.href;
   function watchPageTurns() {
     setInterval(() => {
+      maintainUI();
       // URL change (many readers update the URL/hash per page).
       if (location.href !== lastUrl) {
         lastUrl = location.href;
@@ -171,6 +356,7 @@
     };
   }
 
-  buildControls();
+  loadSettings();
+  maintainUI(); // show controls immediately if a manga page is already loaded
   watchPageTurns();
 })();

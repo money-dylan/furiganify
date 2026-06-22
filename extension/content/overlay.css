@@ -131,8 +131,8 @@
   border-top: 2px dashed rgba(255, 184, 77, 0.5);
 }
 
-/* Hover-to-zoom: hovering a text box enlarges it into a readable white box.
-   Clicking a box pins it so it stays zoomed (click again to unpin). */
+/* Hovering a text box zooms it into a readable white box. Double-click a box to
+   lock it zoomed (stays enlarged after the mouse leaves); double-click to unlock. */
 .furiganify-overlay .furiganify-box {
   transition: transform 0.08s ease;
   cursor: zoom-in;
@@ -152,11 +152,62 @@
   color: #555 !important;
   text-shadow: none !important;
 }
-/* Pinned boxes get a ring + zoom-out cursor and sit above hovered ones. */
+/* Locked (pinned) boxes get a ring and sit above hovered ones. */
 .furiganify-overlay .furiganify-box.furiganify-pinned {
-  cursor: zoom-out;
   z-index: 101;
   outline: 2px solid #ffb84d;
+}
+
+/* Study highlight: words whose frequency rank is in the chosen band. */
+.furiganify-word.furiganify-hl {
+  background: var(--furiganify-hl, rgba(255, 225, 77, 0.45));
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Study settings popup (toggled by the ⚙ Study button). */
+.furiganify-settings {
+  position: fixed;
+  right: 16px;
+  bottom: 150px;
+  z-index: 2147483011;
+  width: 240px;
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(28, 28, 30, 0.97);
+  color: #f3f3f3;
+  font: 13px/1.4 system-ui, sans-serif;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.furiganify-settings h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #ffb84d;
+}
+.furiganify-settings label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 7px 0;
+}
+.furiganify-settings input[type="number"],
+.furiganify-settings select {
+  width: 70px;
+  padding: 3px 5px;
+  border: 1px solid #555;
+  border-radius: 4px;
+  background: #111;
+  color: #fff;
+}
+.furiganify-settings select {
+  width: 150px;
+}
+.furiganify-settings .furiganify-hint {
+  margin-top: 8px;
+  color: #9ab;
+  font-size: 11px;
 }
 
 /* Floating control button cluster. */

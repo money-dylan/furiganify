@@ -25,5 +25,24 @@ window.Furiganify = window.Furiganify || {};
     return frag;
   }
 
-  Furiganify.renderFurigana = { segmentsToFragment };
+  // words: [{segments:[...], rank:int|null} | {br:true}, ...]
+  // Each word becomes a <span.furiganify-word data-rank> so the overlay can
+  // highlight words within a chosen frequency band (study mode).
+  function wordsToFragment(words) {
+    const frag = document.createDocumentFragment();
+    for (const w of words || []) {
+      if (w.br) {
+        frag.appendChild(document.createElement("br"));
+        continue;
+      }
+      const span = document.createElement("span");
+      span.className = "furiganify-word";
+      if (w.rank != null) span.dataset.rank = String(w.rank);
+      span.appendChild(segmentsToFragment(w.segments));
+      frag.appendChild(span);
+    }
+    return frag;
+  }
+
+  Furiganify.renderFurigana = { segmentsToFragment, wordsToFragment };
 })();

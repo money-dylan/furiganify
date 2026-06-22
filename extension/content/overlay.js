@@ -11,7 +11,7 @@
 window.Furiganify = window.Furiganify || {};
 
 (function () {
-  const { segmentsToFragment } = Furiganify.renderFurigana;
+  const { wordsToFragment } = Furiganify.renderFurigana;
 
   const MODES = ["furigana", "furiganaonly", "select", "panel"];
   let container = null; // full-viewport overlay root (in-place modes)
@@ -20,6 +20,8 @@ window.Furiganify = window.Furiganify || {};
   let lastPairs = []; // remember last results so we can (re)build the panel
   let modeIdx = 0; // index into MODES
   let rafPending = false;
+  // Study highlight: color words whose frequency rank is within [min, max].
+  let highlight = { enabled: false, min: 1, max: 2000, color: "#ffe14d" };
 
   function ensureContainer() {
     if (container) return container;
@@ -28,14 +30,23 @@ window.Furiganify = window.Furiganify || {};
     document.body.appendChild(container);
     window.addEventListener("scroll", scheduleReflow, true);
     window.addEventListener("resize", scheduleReflow, true);
-    // Hovering a text box zooms it; clicking the box pins it enlarged so it stays
-    // zoomed after the mouse leaves; clicking again unpins it.
-    container.addEventListener("click", (e) => {
+    // Stop the second mousedown of a double-click from word-selecting the box
+    // (single-click drag selection still works).
+    container.addEventListener("mousedown", (e) => {
+      if (e.detail >= 2 && e.target.closest && e.target.closest(".furiganify-box")) {
+        e.preventDefault();
+      }
+    });
+    // Hovering a text box zooms it. Double-click locks it zoomed (stays enlarged
+    // after the mouse leaves); double-click again unlocks it.
+    container.addEventListener("dblclick", (e) => {
       const box = e.target.closest && e.target.closest(".furiganify-box");
       if (box) {
         e.preventDefault();
         e.stopPropagation();
         box.classList.toggle("furiganify-pinned");
+        const sel = window.getSelection && window.getSelection();
+        if (sel) sel.removeAllRanges();
       }
     });
     return container;
@@ -175,7 +186,7 @@ window.Furiganify = window.Furiganify || {};
           gy: y * scale,
           gw: w * scale,
           gh: h * scale,
-          segments: blk.segments,
+          words: blk.words,
         };
       });
       if (!items.length) return;
@@ -189,7 +200,7 @@ window.Furiganify = window.Furiganify || {};
       for (const it of items) {
         const item = document.createElement("div");
         item.className = "furiganify-panel-item";
-        item.appendChild(segmentsToFragment(it.segments));
+        item.appendChild(wordsToFragment(it.words));
         panel.appendChild(item);
       }
       any = true;
@@ -234,7 +245,7 @@ window.Furiganify = window.Furiganify || {};
         const box = document.createElement("div");
         box.className =
           "furiganify-box" + (blk.vertical ? " furiganify-vertical" : "");
-        box.appendChild(segmentsToFragment(blk.segments));
+        box.appendChild(wordsToFragment(blk.words));
         root.appendChild(box);
       }
       container.appendChild(root);
@@ -243,6 +254,7 @@ window.Furiganify = window.Furiganify || {};
     }
     buildPanel(pairs);
     applyMode();
+    applyHighlight();
     reflow();
     return total;
   }
@@ -279,5 +291,45 @@ window.Furiganify = window.Furiganify || {};
     return MODES[modeIdx];
   }
 
-  Furiganify.overlay = { render, clear, destroy, toggleMode, reflow };
+  function hexToRgba(hex, alpha) {
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "");
+    if (!m) return `rgba(255, 225, 77, ${alpha})`;
+    const r = parseInt(m[1], 16);
+    const g = parseInt(m[2], 16);
+    const b = parseInt(m[3], 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  // Toggle the highlight class on every word span based on its frequency rank.
+  function applyHighlight() {
+    const bg = hexToRgba(highlight.color, 0.45);
+    for (const root of [container, panel]) {
+      if (!root) continue;
+      root.style.setProperty("--furiganify-hl", bg);
+      root.querySelectorAll(".furiganify-word").forEach((w) => {
+        const r = w.dataset.rank ? parseInt(w.dataset.rank, 10) : null;
+        const on =
+          highlight.enabled &&
+          r != null &&
+          r >= highlight.min &&
+          r <= highlight.max;
+        w.classList.toggle("furiganify-hl", on);
+      });
+    }
+  }
+
+  function setHighlight(h) {
+    highlight = Object.assign({}, highlight, h || {});
+    applyHighlight();
+    return highlight;
+  }
+
+  Furiganify.overlay = {
+    render,
+    clear,
+    destroy,
+    toggleMode,
+    setHighlight,
+    reflow,
+  };
 })();

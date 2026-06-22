@@ -23,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from ocr import run_ocr
+import frequency
 
 app = FastAPI(title="Furiganify OCR")
 
@@ -56,9 +57,27 @@ class OcrJson(BaseModel):
     image_b64: str
 
 
+class FreqSelect(BaseModel):
+    name: str
+
+
 @app.get("/health")
 def health():
     return {"ok": True}
+
+
+@app.get("/freq")
+def freq_list():
+    """Available frequency sources and the active one (for the settings dropdown)."""
+    return {"available": frequency.list_available(), "active": frequency.active_name()}
+
+
+@app.post("/freq")
+def freq_select(payload: FreqSelect):
+    """Switch the active frequency source; clear the OCR cache so re-OCR re-ranks."""
+    active = frequency.set_source(payload.name)
+    _CACHE.clear()
+    return {"active": active}
 
 
 @app.post("/ocr")

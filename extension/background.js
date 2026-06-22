@@ -47,6 +47,20 @@ async function ocrImage(dataUrl) {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     try {
+      if (msg.type === "FREQ_LIST") {
+        const r = await fetch(`${BACKEND}/freq`);
+        sendResponse({ ok: true, result: await r.json() });
+        return;
+      }
+      if (msg.type === "FREQ_SET") {
+        const r = await fetch(`${BACKEND}/freq`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: msg.name }),
+        });
+        sendResponse({ ok: true, result: await r.json() });
+        return;
+      }
       if (msg.type === "OCR_MULTI") {
         // Content already has clean pixels for each canvas (toDataURL succeeded).
         const results = [];

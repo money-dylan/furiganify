@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from furigana import to_segments
+from furigana import to_words
 
 _engine = None
 
@@ -93,11 +93,13 @@ def run_ocr(image_bytes: bytes) -> dict:
         # plain-text form, and build ruby segments line-by-line so readings stay
         # within a line.
         text = "\n".join(lines)
-        segments = []
+        # Word-level units (ruby segments + frequency rank), with a line-break
+        # marker between lines so the frontend keeps columns/rows.
+        words = []
         for i, line in enumerate(lines):
             if i > 0:
-                segments.append({"t": "\n"})
-            segments.extend(to_segments(line))
+                words.append({"br": True})
+            words.extend(to_words(line))
         blocks.append(
             {
                 "box": _box_xywh(blk["box"]),
@@ -105,7 +107,7 @@ def run_ocr(image_bytes: bytes) -> dict:
                 "font_size": float(blk.get("font_size", 0) or 0),
                 "lines": lines,
                 "text": text,
-                "segments": segments,
+                "words": words,
             }
         )
 
