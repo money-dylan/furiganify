@@ -26,15 +26,15 @@ window.Furiganify = window.Furiganify || {};
   }
 
   // words: [{segments:[...], rank:int|null} | {br:true}, ...]
-  // Each word becomes a <span.furiganify-word data-rank> so the overlay can
-  // highlight words within a chosen frequency band (study mode).
+  // One continuous inline run: every word is a <span.furiganify-word data-rank>
+  // and the OCR line breaks are DROPPED — the box's writing-mode wraps the text
+  // into columns/rows visually. Because there are no <br> or block boundaries,
+  // the DOM text has no newlines, so Yomitan reads the whole bubble as one
+  // sentence and mines the full quote (not just one column).
   function wordsToFragment(words) {
     const frag = document.createDocumentFragment();
     for (const w of words || []) {
-      if (w.br) {
-        frag.appendChild(document.createElement("br"));
-        continue;
-      }
+      if (w.br) continue; // no break element: keep the text newline-free
       const span = document.createElement("span");
       span.className = "furiganify-word";
       if (w.rank != null) span.dataset.rank = String(w.rank);

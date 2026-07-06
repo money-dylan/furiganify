@@ -44,6 +44,14 @@ async function ocrImage(dataUrl) {
   return await r.json();
 }
 
+// Clicking the toolbar icon toggles Furiganify on/off for the active tab.
+chrome.action.onClicked.addListener((tab) => {
+  if (tab.id == null) return;
+  chrome.tabs.sendMessage(tab.id, { type: "ACTIVATE" }, () => {
+    void chrome.runtime.lastError; // ignore tabs with no content script
+  });
+});
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     try {

@@ -112,19 +112,23 @@ window.Furiganify = window.Furiganify || {};
         const el = boxes[i];
         if (!el) return;
         const [x, y, w, h] = blk.box;
-        // OCR box is a *minimum*; let the box grow to fit text + furigana so the
-        // white background always covers the whole kanji.
+        const W = w * scale;
+        const H = h * scale;
         el.style.left = `${x * scale}px`;
         el.style.top = `${y * scale}px`;
-        el.style.width = "auto";
-        el.style.height = "auto";
-        el.style.minWidth = `${w * scale}px`;
-        el.style.minHeight = `${h * scale}px`;
-        // Fit the text to the detected box in BOTH directions so it matches the
-        // on-page size and never overshoots:
-        //   vertical text  -> columns across the width, characters down the height
-        //   horizontal text-> rows down the height,     characters across the width
-        // Take the smaller of the two estimates.
+        // Fix the wrap axis to the detected box and let the other axis grow, so a
+        // single continuous text run wraps into columns (vertical) or rows
+        // (horizontal) like the original — with no line elements in between.
+        el.style.minWidth = "";
+        el.style.minHeight = "";
+        if (blk.vertical) {
+          el.style.height = `${H}px`; // wrap into columns at this height
+          el.style.width = "auto";
+        } else {
+          el.style.width = `${W}px`; // wrap into rows at this width
+          el.style.height = "auto";
+        }
+        // Match the on-page text size: fit the box in both directions, smaller wins.
         const lines = blk.lines || [];
         const nLines = Math.max(1, lines.length);
         let maxLen = 1;
@@ -132,8 +136,6 @@ window.Furiganify = window.Furiganify || {};
           const len = Array.from(ln).length;
           if (len > maxLen) maxLen = len;
         }
-        const W = w * scale;
-        const H = h * scale;
         const fs = blk.vertical
           ? Math.min(W / nLines, H / maxLen)
           : Math.min(H / nLines, W / maxLen);

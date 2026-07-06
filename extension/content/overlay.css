@@ -25,7 +25,6 @@
   font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic",
     "MS PGothic", sans-serif;
   overflow: visible;
-  white-space: nowrap;
 }
 
 /* Vertical Japanese: top-to-bottom, right-to-left. The browser renders <rt>

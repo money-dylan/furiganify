@@ -5,6 +5,9 @@
   "description": "Adds furigana and selectable text over canvas-rendered manga (tonarinoyj / GigaViewer) via a local OCR backend.",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_title": "Toggle Furiganify on this tab"
+  },
   "background": {
     "service_worker": "background.js"
   },

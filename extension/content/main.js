@@ -309,23 +309,39 @@
     if (armed) onPageTurn();
   });
 
-  // Is there a manga-sized canvas on this page? Used to decide whether to show
-  // the UI at all (so the extension can run everywhere but stay invisible on
-  // ordinary pages — no per-site allow-list needed).
-  function hasManga() {
-    const c = capture.findCanvas();
-    if (!c) return false;
-    const r = c.getBoundingClientRect();
-    return r.width >= 300 && r.height >= 300;
+  // The extension is dormant until you toggle it on for the tab (toolbar icon).
+  let active = false;
+
+  function maintainUI() {
+    if (active) {
+      buildControls();
+      if (fab) fab.style.display = "flex";
+    } else {
+      if (fab) fab.style.display = "none";
+      if (settingsPanel) settingsPanel.style.display = "none";
+    }
   }
 
-  // Show the controls only when a manga page is present; hide otherwise.
-  function maintainUI() {
-    const manga = hasManga();
-    if (manga) buildControls();
-    if (fab) fab.style.display = manga ? "flex" : "none";
-    if (!manga && settingsPanel) settingsPanel.style.display = "none";
+  function activate() {
+    active = true;
+    maintainUI();
+    toast("Furiganify on — click ふ to add furigana", 2500);
   }
+
+  function deactivate() {
+    active = false;
+    armed = false;
+    overlay.clear();
+    maintainUI();
+    toast("Furiganify off", 1500);
+  }
+
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.type === "ACTIVATE") {
+      if (active) deactivate();
+      else activate();
+    }
+  });
 
   // Backup: also watch the layout signature change. No click handler, so
   // clicking around the page never reruns OCR.
@@ -333,6 +349,7 @@
   function watchPageTurns() {
     setInterval(() => {
       maintainUI();
+      if (!active) return; // dormant until toggled on
       // URL change (many readers update the URL/hash per page).
       if (location.href !== lastUrl) {
         lastUrl = location.href;
